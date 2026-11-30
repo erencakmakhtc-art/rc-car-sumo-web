@@ -4,7 +4,7 @@
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
   const DR = window.DRAW, P = DR.P, COURT = DR.COURT, CFG = window.BV_CONFIG || {};
   const $ = (id) => document.getElementById(id);
-  const GRAV = 9.2, BR = 0.11, REACH = 1.05, JUMP_V = 5.3, WIN = CFG.winScore || 11;
+  const GRAV = 8.4, BR = 0.11, REACH = 1.05, JUMP_V = 5.2, WIN = CFG.winScore || 11;
   const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 1 || /[?&]touch=1/.test(location.search);
   const sgn = (t) => (t === 0 ? 1 : -1);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -55,9 +55,19 @@
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  // bana pas mı geldi: zamanlanmış zıplama için vuruş noktası
+  function setForMe(p) {
+    if (!ball.live || ball.held >= 0) return null;
+    if (G.lastTeam !== p.team || G.touches[p.team] !== 2 || G.lastHitter === p.id) return null;
+    const ph = predict(2.95); return ph && ph.t > 0 ? ph : null;
+  }
   function press(k) {
     const p = me();
-    if (k === 'pass') { p.wantPass = 0.28; if (G.net === 'guest') { NET.send({ t: 'ev', k: 'pass' }); localPose(p, 'bump'); } }
+    if (k === 'spike' && p.y <= 0.001) {
+      const ph = setForMe(p);
+      if (ph && ph.t > 0.5) { p.autoJumpT = ph.t - 0.44; p.wantSpike = ph.t + 0.35; p.pose = 'ready'; return; }   // erken basıldı: doğru anda zıpla
+    }
+    if (k === 'pass') { p.wantPass = 0.4; if (G.net === 'guest') { NET.send({ t: 'ev', k: 'pass' }); localPose(p, 'bump'); } }
     else { p.wantSpike = 0.42; if (G.net === 'guest') { NET.send({ t: 'ev', k: 'spike' }); if (p.y <= 0.001) { p.vy = JUMP_V; localPose(p, 'jump'); } } }
   }
   function localPose(p, pose) { p.pose = pose; p.poseT = 0; }
@@ -118,7 +128,7 @@
       const s = sgn(p.team), mate = p.id % 2;
       p.y = 0; p.vy = 0; p.wantPass = 0; p.wantSpike = 0; p.pose = 'ready'; p.mood = '';
       if (p.team === st) {
-        if (p.id === srv) { p.x = mate ? 1.6 : -1.6; p.z = s * 8.8; }
+        if (p.id === srv) { p.x = mate ? 1.6 : -1.6; p.z = s * 8.45; }
         else { p.x = mate ? 1.8 : -1.8; p.z = s * 2.6; }
       } else { p.x = mate ? 1.9 : -1.9; p.z = s * 5.6; }
       p.tx = p.x; p.tz = p.z;
@@ -172,7 +182,7 @@
       if (bot && Math.random() < 0.3) { const q = players[(1 - t) * 2 + ((Math.random() * 2) | 0)]; tgt = { x: q.x + randn() * 1.2, z: q.z + randn() * 1.0 }; }   // bazen savunmacıya: kurtarılabilir
       let ex = randn() * 0.35, ez = randn() * 0.35;
       if (bot && Math.random() < 0.09) { ex += (Math.random() < 0.5 ? -1 : 1) * rand(0.6, 1.4); ez -= s * rand(0.3, 1.2); }          // aut
-      const spd = (bot ? rand(11.5, 14.5) : rand(14, 17)) - d * 2;
+      const spd = (bot ? rand(10.5, 13) : rand(14, 17)) - d * 2;
       launchFast(tgt.x + ex, tgt.z + ez, spd);
       if (bot && Math.random() < 0.05) ball.vy -= 2.2;                                                   // fileye
       p.pose = 'spike'; p.poseT = 0; G.netShake = 0; fx('spike'); G.stats.spikes += p.team === 0 ? 1 : 0;
@@ -270,9 +280,11 @@
   function stepPlayer(p, dt) {
     const s = sgn(p.team);
     if (p.ctrl === 'local' || (p.ctrl === 'remote' && false)) {
-      const iv = inputVec(), sp = 6.4;
+      let iv = inputVec(); const sp = 6.6;
+      if (Math.abs(iv.mx) + Math.abs(iv.mz) < 0.05) { const at = assistTarget(p); if (at) { const dx = at.x - p.x, dz = at.z - p.z, d = Math.hypot(dx, dz); if (d > 0.12) iv = { mx: dx / d * Math.min(1, d * 1.6) * 0.92, mz: dz / d * Math.min(1, d * 1.6) * 0.92 }; } }
       const acc = 40 * dt; p.vx += clamp(iv.mx * sp - p.vx, -acc, acc); p.vz += clamp(iv.mz * sp - p.vz, -acc, acc);
-      if (p.wantSpike > 0 && p.y <= 0.001 && p.jumpLock <= 0 && !(G.phase === 'serve' && ball.held === p.id)) { p.vy = JUMP_V; p.pose = 'jump'; p.poseT = 0; p.jumpLock = 0.5; }
+      if (p.autoJumpT > 0) { p.autoJumpT -= dt; if (p.autoJumpT <= 0 && p.y <= 0.001) { p.vy = JUMP_V; p.pose = 'jump'; p.poseT = 0; p.jumpLock = 0.5; if (G.net === 'guest') NET.send({ t: 'ev', k: 'spike' }); } }
+      if (p.wantSpike > 0 && !(p.autoJumpT > 0) && p.y <= 0.001 && p.jumpLock <= 0 && !(G.phase === 'serve' && ball.held === p.id)) { p.vy = JUMP_V; p.pose = 'jump'; p.poseT = 0; p.jumpLock = 0.5; }
     }
     if (p.ctrl !== 'remote') {
       p.x += p.vx * dt; p.z += p.vz * dt;
@@ -300,11 +312,12 @@
     if (G.lastTeam === p.team && G.lastHitter === p.id && G.touches[p.team] < 3 && G.rally > 0 && p.ctrl === 'bot') return;
     const d = Math.hypot(ball.x - p.x, ball.z - p.z);
     const handTop = p.y + 2.25;
-    if (p.wantSpike > 0 && p.y > 0.2 && d < REACH * 1.15 && ball.y > p.y + 1.45 && ball.y < p.y + 3.1 && G.touches[p.team] < 3 + (G.lastTeam !== p.team ? 1 : 0)) { hit(p, 'spike'); return; }
-    if (p.wantPass > 0 && d < REACH && ball.y > 0.15 && ball.y < handTop) { hit(p, 'pass'); return; }
-    if (p.wantPass > 0 && d < 1.65 && ball.y > 0.12 && ball.y < 1.1 && ball.vy < 0) { hit(p, 'pass', d > 1.2); p.pose = 'bump'; return; }   // uzanıp kurtar
+    const human = p.ctrl !== 'bot', reach = human ? 1.45 : REACH;
+    if (p.wantSpike > 0 && p.y > 0.2 && d < reach * 1.15 && ball.y > p.y + 1.45 && ball.y < p.y + 3.1 && G.touches[p.team] < 3 + (G.lastTeam !== p.team ? 1 : 0)) { hit(p, 'spike'); return; }
+    if (p.wantPass > 0 && d < reach && ball.y > 0.15 && ball.y < handTop) { hit(p, 'pass'); return; }
+    if (p.wantPass > 0 && d < (human ? 2.0 : 1.65) && ball.y > 0.12 && ball.y < 1.1 && ball.vy < 0) { hit(p, 'pass', d > (human ? 1.6 : 1.2)); p.pose = 'bump'; return; }   // uzanıp kurtar
     // otomatik karşılama (insan basmazsa, top üstüne gelirse zayıf vuruş)
-    if (p.ctrl !== 'bot' && d < 0.75 && ball.y < 1.35 && ball.y > 0.25 && ball.vy < 0) hit(p, 'pass', true);
+    if (human && d < (Math.hypot(ball.vx, ball.vz) > 9 ? 0.7 : 1.0) && ball.y < 1.5 && ball.y > 0.25 && ball.vy < 0) hit(p, 'pass', d > 0.6);
   }
 
   // ---------- tahmin ----------
@@ -319,6 +332,18 @@
     return { x: ball.x + ball.vx * t, z: ball.z + ball.vz * t, t };
   }
   G.predict = predict;
+  // yardımcı koşu: joystick boşken insan oyuncuyu topa yönelt (alıcıysa ya da pas ona geldiyse)
+  function assistTarget(p) {
+    if (G.phase !== 'rally' || !ball.live || ball.held >= 0) return null;
+    const s = sgn(p.team), mate = players[p.id ^ 1];
+    const ph = setForMe(p); if (ph) return { x: ph.x, z: ph.z + s * 0.2 };
+    const pr = predict(0.95); if (!pr || pr.z * s < 0.2) return null;
+    const pl = predict(BR); if (pl && (Math.abs(pl.x) > COURT.hw + 0.6 || Math.abs(pl.z) > COURT.hl + 0.6)) return null;   // aut: bırak
+    if (G.lastTeam === p.team && G.lastHitter === p.id && G.touches[p.team] < 3) return null;   // az önce ben vurdum
+    const dm = Math.hypot(mate.x - pr.x, mate.z - pr.z), dp = Math.hypot(p.x - pr.x, p.z - pr.z);
+    if (dp <= dm + 0.6) return { x: pr.x, z: pr.z + s * 0.3 };
+    return null;
+  }
 
   // ---------- yapay zekâ ----------
   function teamAI(t, dt) {
@@ -399,7 +424,8 @@
     if (d < REACH * 0.95 && ball.y < 2.1 && ball.vy < 1.5 && ball.y > 0.25) {
       if (Math.random() < 0.985 - (1 - skill) * 0.25) p.wantPass = 0.1;
     } else if (fast && d < 1.6 && ball.y < 1.0 && ball.vy < 0 && !p.digTry) {
-      p.digTry = 1; if (Math.random() < 0.45 + skill * 0.3) p.wantPass = 0.1;      // smaç kurtarma denemesi
+      const fromHuman = players[G.lastHitter] && players[G.lastHitter].ctrl !== 'bot';
+      p.digTry = 1; if (Math.random() < (fromHuman ? 0.3 : 0.38) + skill * 0.2) p.wantPass = 0.1;      // smaç kurtarma denemesi (insanın smacı daha zor)
     }
     if (ball.y > 1.5) p.digTry = 0;
   }
@@ -476,7 +502,7 @@
     return {
       t: 'st', b: [ball.x, ball.y, ball.z, ball.vx, ball.vy, ball.vz, ball.live ? 1 : 0, ball.held],
       p: players.map(p => [+p.x.toFixed(3), +p.z.toFixed(3), +p.y.toFixed(3), p.pose, +p.poseT.toFixed(2), +p.anim.toFixed(2), p.face, p.mood, +p.vx.toFixed(2), +p.vz.toFixed(2)]),
-      sc: G.score, ph: G.phase, tm: G.timer, st: G.serveTeam, tc: G.touches, lt: G.lastTeam, msg: G.msg, sub: G.sub, msgT: G.msgT, fx: G.fx.splice(0), ov: G.over ? 1 : 0, ns: G.netShake
+      sc: G.score, ph: G.phase, tm: G.timer, st: G.serveTeam, tc: G.touches, lt: G.lastTeam, lh: G.lastHitter, msg: G.msg, sub: G.sub, msgT: G.msgT, fx: G.fx.splice(0), ov: G.over ? 1 : 0, ns: G.netShake
     };
   }
   function applyState(m) {
@@ -489,7 +515,7 @@
     const mp = players[G.me], a = m.p[G.me]; if (m.ph === 'serve' && G.phase !== 'serve') { mp.x = a[0]; mp.z = a[1]; }
     if (m.ph === 'serve' && ball.held === G.me && G.phase === 'serve') { /* misafir servis atacak: yerini koru */ }
     if (a && (m.ph === 'point' || m.ph === 'serve')) { mp.mood = a[7]; if (a[3] === 'cheer') { mp.pose = 'cheer'; } }
-    G.score = m.sc; G.phase = m.ph; G.timer = m.tm; G.serveTeam = m.st; G.touches = m.tc; G.lastTeam = m.lt; G.msg = m.msg; G.sub = m.sub; G.msgT = m.msgT; G.netShake = m.ns;
+    G.score = m.sc; G.phase = m.ph; G.timer = m.tm; G.serveTeam = m.st; G.touches = m.tc; G.lastTeam = m.lt; G.lastHitter = m.lh; G.msg = m.msg; G.sub = m.sub; G.msgT = m.msgT; G.netShake = m.ns;
     m.fx.forEach(playFx);
     if (m.ov && !G.over) { G.over = true; showOver(); }
     if (!m.ov && G.over) { G.over = false; hidePanels(); }

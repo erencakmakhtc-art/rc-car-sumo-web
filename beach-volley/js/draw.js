@@ -2,7 +2,7 @@
 (function () {
   const D = window.DRAW = {};
   const CAM = D.CAM = { a: 0.40, camY: 7.6, camZ: 15.2, F: 600, cx: 0, cy: 0, W: 0, H: 0 };
-  const COURT = D.COURT = { hw: 4, hl: 8, netH: 2.35 };
+  const COURT = D.COURT = { hw: 4, hl: 8, netH: 2.7 };
   let bg = null, bgCtx = null;
 
   // dünya (x sağ, y yukarı, z kameraya doğru) -> ekran
@@ -18,16 +18,16 @@
   D.fit = function (W, H, touch) {
     CAM.W = W; CAM.H = H;
     const portrait = H > W * 1.05;
-    CAM.a = portrait ? 0.56 : 0.47; CAM.camY = portrait ? 15.5 : 12.5; CAM.camZ = portrait ? 26 : 25;
+    CAM.a = portrait ? 0.78 : 0.62; CAM.camY = portrait ? 19 : 13; CAM.camZ = portrait ? 17 : 16.5;
     // F'yi bul: önce F=1 ile göreli koordinatlar
     CAM.F = 1; CAM.cx = 0; CAM.cy = 0;
-    const nl = P(-4.9, 0, 8.6), nr = P(4.9, 0, 8.6), far = P(0, 3.4, -8.6), near = P(0, 0, 8.9);
-    const fw = (W * (portrait ? 0.98 : 0.9)) / (nr.x - nl.x);
-    const topRoom = portrait ? H * 0.22 : H * 0.17, botRoom = H * (touch ? (portrait ? 0.30 : 0.03) : 0.03);
+    const nl = P(-4.3, 0, 8.4), nr = P(4.3, 0, 8.4), far = P(0, 0, -8.3), near = P(0, 0, 8.6);
+    const fw = (W * (portrait ? 1.04 : 1.0)) / (nr.x - nl.x);
+    const topRoom = portrait ? H * 0.2 : H * 0.15, botRoom = H * (touch ? (portrait ? 0.30 : 0.0) : 0.0);
     const fh = (H - topRoom - botRoom) / (near.y - far.y);
     CAM.F = Math.min(fw, fh);
     CAM.cx = W / 2;
-    CAM.cy = 0; const n2 = P(0, 0, 8.9);
+    CAM.cy = 0; const n2 = P(0, 0, 8.6);
     CAM.cy = H - botRoom - n2.y;
     D.horizon = CAM.cy - CAM.F * Math.tan(CAM.a);
     buildBg();
@@ -253,7 +253,7 @@
 
   // p: {x,y,z, team, look:{skin,hair,hairCol,num,cap}, pose, poseT, run, face(-1/1), name}
   D.drawPlayer = function (c, p, colors) {
-    const g = P(p.x, 0, p.z), f = P(p.x, p.y, p.z), s = f.s * 1.28;
+    const g = P(p.x, 0, p.z), f = P(p.x, p.y, p.z), s = f.s * 1.4;
     const back = p.team === 0;                       // bizim takım arkadan görünür
     const L = p.look, jc = colors.jersey, jd = colors.dark, sk = L.skin;
     // gölge
