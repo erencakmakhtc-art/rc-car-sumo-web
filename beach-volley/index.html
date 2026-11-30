@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Beach Volley Duo – play & chat with a friend</title>
+<meta name="description" content="2v2 beach volleyball in your browser. Team up with a real player online, chat while you play, beat the bots.">
+<meta property="og:title" content="Beach Volley Duo">
+<meta property="og:description" content="Team up online, chat while you play, beat the bots. Two buttons: PASS and SPIKE.">
+<meta property="og:image" content="og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a8fd6">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏐</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- menü -->
+<div id="menu" class="panel">
+  <div class="logo">BEACH<br><span>VOLLEY DUO</span></div>
+  <div class="sub">Team up online · chat while you play · beat the bots</div>
+  <input id="name" maxlength="14" placeholder="Your name" autocomplete="off">
+  <button id="bPlay" class="big">PLAY ONLINE</button>
+  <button id="bFriend" class="mid">PLAY WITH A FRIEND</button>
+  <button id="bSolo" class="small">play with a bot teammate</button>
+  <div class="how"><b>PASS</b> bump / set / play it over &nbsp;·&nbsp; <b>SPIKE</b> jump &amp; smash (on defense: jump to block)</div>
+</div>
+
+<!-- arkadaş bekleme / eşleşme -->
+<div id="wait" class="panel hide">
+  <div class="wtitle" id="wTitle">Finding a teammate…</div>
+  <div class="wsub" id="wSub"></div>
+  <div class="linkrow hide" id="linkRow"><input id="link" readonly><button id="bCopy">COPY</button></div>
+  <button id="bTweetInvite" class="mid hide">INVITE ON X</button>
+  <button id="bWaitBot" class="small">play with a bot instead</button>
+</div>
+
+<!-- maç sonu -->
+<div id="over" class="panel hide">
+  <div class="wtitle" id="oTitle">YOU WIN!</div>
+  <div class="oscore" id="oScore">11 - 7</div>
+  <button id="bAgain" class="big">PLAY AGAIN</button>
+  <button id="bShare" class="mid">SHARE ON X</button>
+  <button id="bMenu" class="small">menu</button>
+</div>
+
+<!-- sohbet -->
+<div id="chatLog"></div>
+<form id="chatForm" class="hide"><input id="chatIn" maxlength="80" placeholder="Say something… (Enter)" autocomplete="off"><button>SEND</button></form>
+<div id="emotes" class="hide"></div>
+
+<script src="config.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/net.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
