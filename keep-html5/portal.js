@@ -51,7 +51,12 @@ window.kkPortalInstall = function () {
       if (location.ancestorOrigins) for (var i = 0; i < location.ancestorOrigins.length; i++) h += ' ' + location.ancestorOrigins[i];
       crazy = /crazygames|1001juegos/i.test(h) || /[?&]useLocalSdk=true/.test(location.search || '');
     } catch (e) {}
+    var E = window.kkSdkEarly;   // index.html SDK'yı sayfa açılır açılmaz yüklemeye başladı (oyun kodunu beklemeden)
     if (window.CrazyGames && window.CrazyGames.SDK) init();
+    else if (E && E.state === 0) {
+      E.cbs.push(function () { if (window.CrazyGames && window.CrazyGames.SDK) init(); else K.ready = 1; });
+      setTimeout(function () { K.ready = 1; }, 3000);   // SDK gelmezse oyun yine açılır
+    }
     else if (crazy) {
       try {
         var s = document.createElement('script'); s.src = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';

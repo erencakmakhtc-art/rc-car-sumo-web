@@ -50,22 +50,44 @@
 </svg>
       <svg id="kk-bar" viewBox="0 0 300 16"><path d="M4,9 C50,5 96,12 150,8 S250,5 296,9" stroke="rgba(42,42,50,.18)" stroke-width="5"/><path id="kk-fill" d="M4,9 C50,5 96,12 150,8 S250,5 296,9" stroke="#2a2a32" stroke-width="5" stroke-dasharray="300" stroke-dashoffset="300"/></svg>
     </div>
-    <script>window.KK_FILES = {"Sfx": "bounce,cheer,engine,foot,goalwin,head,knee,nos,post,roar,shoulder,spray,swish,tick,whistle,whoosh", "Music": "menu"}; window.KK_RMS = {"Sfx/bounce": 0.20298, "Sfx/cheer": 0.23662, "Sfx/engine": 0.3202, "Sfx/foot": 0.35931, "Sfx/goalwin": 0.25302, "Sfx/head": 0.2289, "Sfx/knee": 0.18745, "Sfx/nos": 0.25232, "Sfx/post": 0.07486, "Sfx/roar": 0.15496, "Sfx/shoulder": 0.22603, "Sfx/spray": 0.15943, "Sfx/swish": 0.06969, "Sfx/tick": 0.06896, "Sfx/whistle": 0.2516, "Sfx/whoosh": 0.41442, "Music/menu": 0.16399};</script>
+    <script>window.KK_FILES = {"Sfx": "bounce,cheer,engine,foot,goalwin,head,knee,nos,post,roar,shoulder,spray,swish,tick,whistle,whoosh,ambience", "Music": "menu"}; window.KK_RMS = {"Sfx/bounce": 0.20298, "Sfx/cheer": 0.23662, "Sfx/engine": 0.3202, "Sfx/foot": 0.35931, "Sfx/goalwin": 0.25302, "Sfx/head": 0.2289, "Sfx/knee": 0.18745, "Sfx/nos": 0.25232, "Sfx/post": 0.07486, "Sfx/roar": 0.15496, "Sfx/shoulder": 0.22603, "Sfx/spray": 0.15943, "Sfx/swish": 0.06969, "Sfx/tick": 0.06896, "Sfx/whistle": 0.2516, "Sfx/whoosh": 0.41442, "Sfx/ambience": 0.04528, "Music/menu": 0.16399};</script>
     <script>
-      // yükleme çubuğu: dört dosya indikçe dolar
+      // CrazyGames SDK oyun dosyalarıyla AYNI ANDA yüklenir ve hemen başlatılır: oyun açıldığında hazır olur
+      // (önceden oyun kodu çalıştıktan sonra yükleniyordu; mobilde oyun 4-5 sn girişi beklemede tutuyordu)
       (function () {
-        var fill = document.getElementById('kk-fill'), list = ['h5.min.js', 'portal.js', 'host.js', 'photon.js', 'net.js', 'game.min.js', 'ink.js'], done = 0;
+        var crazy = false;
+        try {
+          var h = (location.hostname || '') + ' ' + (document.referrer || '');
+          if (location.ancestorOrigins) for (var i = 0; i < location.ancestorOrigins.length; i++) h += ' ' + location.ancestorOrigins[i];
+          crazy = /crazygames|1001juegos/i.test(h) || /[?&]useLocalSdk=true/.test(location.search || '');
+        } catch (e) {}
+        if (!crazy) return;
+        var E = window.kkSdkEarly = { state: 0, cbs: [] };
+        function done(st) { if (E.state) return; E.state = st; var c = E.cbs; E.cbs = []; for (var j = 0; j < c.length; j++) try { c[j](); } catch (e) {} }
+        var s = document.createElement('script'); s.src = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
+        s.onload = function () { try { if (window.CrazyGames && window.CrazyGames.SDK) window.kkCrazyInit = window.CrazyGames.SDK.init(); } catch (e) {} done(1); };
+        s.onerror = function () { done(2); };
+        document.head.appendChild(s);
+      })();
+      // oyun dosyaları paralel iner, sırayla çalışır (async=false); yükleme çubuğu indikçe dolar
+      (function () {
+        var fill = document.getElementById('kk-fill'), list = ['h5.min.js', 'portal.js', 'host.js', 'photon.js', 'net.js', 'game.min.js', 'ink.js'], done = 0, failed = false;
         function bar() { fill.style.strokeDashoffset = 300 * (1 - done / list.length); }
-        function load(i) {
-          if (i >= list.length) { (function wait() { if (window.Kick && Kick.Game && Kick.Game.Boot) KH.start(); else setTimeout(wait, 20); })(); return; }
-          var s = document.createElement('script'); s.src = list[i] + '?v=2611272249';
+        list.forEach(function (f) {
+          var s = document.createElement('script'); s.src = f + '?v=2611301119'; s.async = false;
           s.onload = function () {
-            done++; bar(); load(i + 1);
+            done++; bar();
+            if (done === list.length) { try { sessionStorage.removeItem('kk_retry'); } catch (e) {} } if (done === list.length) (function wait() { if (window.Kick && Kick.Game && Kick.Game.Boot) KH.start(); else setTimeout(wait, 20); })();
           };
-          s.onerror = function () { document.getElementById('kk-loader').insertAdjacentHTML('beforeend', '<div id="kk-fail">Could not load the game. Please refresh the page.</div>'); };
+          s.onerror = function () {
+            if (failed) return; failed = true;
+            // bir dosya inmediyse (bağlantı kesildi) sayfa bir kez kendini yeniler; yine olmazsa yazı çıkar
+            var again = false; try { again = !sessionStorage.getItem('kk_retry'); if (again) sessionStorage.setItem('kk_retry', '1'); } catch (e) {}
+            if (again) { setTimeout(function () { location.reload(); }, 400); return; }
+            document.getElementById('kk-loader').insertAdjacentHTML('beforeend', '<div id="kk-fail">Could not load the game. Please refresh the page.</div>');
+          };
           document.body.appendChild(s);
-        }
-        load(0);
+        });
       })();
     </script>
   </body>

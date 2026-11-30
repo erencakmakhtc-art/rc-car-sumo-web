@@ -12,15 +12,30 @@
 
   // ---------- ekran ----------
   var W = 1, H = 1;
+  // çizim çözünürlüğü: telefonda piksel sayısı sınırlı (dik ekranda 2.5x yoğunlukta ~2 milyon piksel GPU'yu yoruyor, oyun takılıyordu).
+  // ölçü yalnız boyut değişince okunur (her karede getBoundingClientRect sayfa düzenini yeniden hesaplatır)
+  var isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || ''));
+  var fitDirty = true;
   function fit() {
-    var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    var r = cv.getBoundingClientRect();
-    W = Math.max(1, Math.round(r.width * dpr)); H = Math.max(1, Math.round(r.height * dpr));
+    if (!fitDirty) return; fitDirty = false;
+    var r = cv.getBoundingClientRect(), cw = Math.max(1, r.width), ch = Math.max(1, r.height);
+    var budget = isMob ? 1.1e6 : 3.2e6;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2.5, Math.sqrt(budget / (cw * ch)));
+    dpr = Math.max(dpr, Math.min(1, window.devicePixelRatio || 1));
+    W = Math.max(1, Math.round(cw * dpr)); H = Math.max(1, Math.round(ch * dpr));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   }
-  window.addEventListener('resize', fit); fit();
+  function refit() { fitDirty = true; }
+  window.addEventListener('resize', refit); window.addEventListener('orientationchange', function () { refit(); setTimeout(refit, 300); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', refit);
+  setInterval(refit, 1000);   // gözden kaçan boyut değişikliği (iframe içinde resize gelmeyebilir)
+  fit();
   KH.width = function () { return W; }; KH.height = function () { return H; };
   KH.url = function () { return location.href; };
+  // bağlantı aç (gizlilik politikası): tıklamanın kullanıcı etkinliği içinde yeni sekme; engellenirse bir sonraki parmak/fare kalkışında yeniden dener
+  var kkPendUrl = null;
+  KH.openUrl = function (u) { var w = null; try { w = window.open(u, '_blank'); if (w) w.opener = null; } catch (e) {} if (!w) kkPendUrl = u; };
+  ['pointerup', 'touchend'].forEach(function (ev) { window.addEventListener(ev, function () { if (kkPendUrl) { var u = kkPendUrl; kkPendUrl = null; try { var w = window.open(u, '_blank'); if (w) w.opener = null; } catch (e) {} } }, true); });
   KH.lang = function () { return (navigator.language || 'en').toLowerCase(); };
   KH.mobile = function () { return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || '')); };
 
@@ -110,7 +125,7 @@
     var c = { buf: null, state: 1, len: 0, sec: 0, data: null }; clips.push(c); var id = clips.length - 1;
     // ses düzeyi eşitleme (Sfx.LoadFiles RMS'i hemen ister, çözme ise sonradan biter): pack.py her dosyanın RMS'ini önceden yazar; tek örnekli veri o RMS'i verir
     var rms = window.KK_RMS && window.KK_RMS[path]; if (rms) { c.len = 1; c.data = [rms]; c.fixed = 1; }
-    var src = (window.KK_AUDIO && window.KK_AUDIO[path]) || ('audio/' + path + '.m4a');
+    var src = (window.KK_AUDIO && window.KK_AUDIO[path]) || ('snd_' + path.replace('/', '_') + '.m4a')   /* düz dosya adı: CrazyGames yüklemesi klasörsüz de çalışsın */;
     if (!ac) { c.state = 3; return id; }
     fetch(src).then(function (r) { return r.arrayBuffer(); }).then(function (a) { return new Promise(function (ok, no) { ac.decodeAudioData(a, ok, no); }); })
       .then(function (b) { c.buf = b; c.sec = b.duration; c.state = 2; if (!c.fixed) { c.len = b.length; c.data = b.getChannelData(0); } }).catch(function () { c.state = 3; });
